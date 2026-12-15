@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   COLORS,
   INTENSITY_COLORS,
+  EVENT_NEUTRAL_COLOR,
   DEFAULTS,
   type DateOrder,
+  type CgmEvent,
   type Session,
   type Settings,
 } from "./types";
@@ -178,6 +180,13 @@ function SettingsPanel({
   );
 }
 export default function App() {
+  const [eventSelection, setEventSelection] = useState<{
+    id: string;
+    revision: number;
+  }>();
+  const selectChartEvent = (event: CgmEvent) => {
+    setEventSelection({ id: event.id, revision: Date.now() });
+  };
   const [session, setSession] = useState<Session | null>(null),
     [settings, setSettings] = useState<Settings>(loadSettings),
     [ready, setReady] = useState(false),
@@ -740,9 +749,9 @@ export default function App() {
               <a href="#summary">Resumen</a>
               <a href="#timeline">Serie temporal</a>
               <a href="#profile">Perfil diario</a>
-              {session.events.length > 0 && <a href="#events">Eventos</a>}
               <a href="#days">Días</a>
               <a href="#quality">Calidad</a>
+              {session.events.length > 0 && <a href="#events">Eventos</a>}
             </nav>
             {!filtered.length ? (
               <div className="panel empty-small">
@@ -911,20 +920,35 @@ export default function App() {
                     settings={settings}
                     extent={extent}
                     typical={typical}
+                    onEventSelect={selectChartEvent}
                   />
                   {filteredEvents.length > 0 && (
                     <p className="chart-note event-legend">
-                      ● Comida <span>▲ Actividad física</span>
-                      <span>◆ Misc</span>
-                      <span>■ Otras categorías</span>
+                      <span>🍽 Comida</span>
+                      <span>🏋 Actividad física</span>
+                      <span style={{ color: "#493568" }}>☾ Dormir</span>
+                      <span style={{ color: "#80b7db" }}>☀ Despertar</span>
+                      <span>◇ Otros</span>
                       {Object.entries(INTENSITY_COLORS).map(
                         ([level, color]) => (
                           <span key={level}>
-                            <b style={{ color }}>●</b> Intensidad {level}
+                            <i
+                              className="event-swatch"
+                              style={{ backgroundColor: color }}
+                              aria-hidden="true"
+                            />{" "}
+                            Intensidad {level}
                           </span>
                         ),
                       )}
-                      <span>● Sin intensidad indicada</span>
+                      <span>
+                        <i
+                          className="event-swatch"
+                          style={{ backgroundColor: EVENT_NEUTRAL_COLOR }}
+                          aria-hidden="true"
+                        />{" "}
+                        Sin intensidad indicada
+                      </span>
                     </p>
                   )}
                 </Section>
@@ -1056,32 +1080,6 @@ export default function App() {
                     Escala de color fija según las bandas de visualización.
                   </p>
                 </Section>
-                {session.events.length > 0 ? (
-                  <EventExplorer
-                    key={`events-${start}-${end}`}
-                    readings={filtered}
-                    events={filteredEvents}
-                    settings={settings}
-                    extent={extent}
-                    typical={typical}
-                  />
-                ) : (
-                  <div className="event-invitation no-print">
-                    <div>
-                      <h3>¿Qué pasó antes de esa curva?</h3>
-                      <p>
-                        Añade tus comidas, entrenamientos o cualquier otro
-                        evento para explorar su respuesta.
-                      </p>
-                    </div>
-                    <a href="./eventos-plantilla.csv" download>
-                      Descargar plantilla CSV ↓
-                    </a>
-                    <button onClick={() => eventInput.current?.click()}>
-                      + Cargar eventos
-                    </button>
-                  </div>
-                )}
                 <DailyReport
                   key={`days-${start}-${end}`}
                   readings={readings}
@@ -1091,10 +1089,11 @@ export default function App() {
                   start={start}
                   end={end}
                   typical={typical}
+                  onEventSelect={selectChartEvent}
                 />
                 <Section
                   id="quality"
-                  index="08"
+                  index="07"
                   title="Calidad de datos"
                   note="El contexto que necesitas para leer las curvas."
                 >
@@ -1142,6 +1141,33 @@ export default function App() {
                     </p>
                   ))}
                 </Section>
+                {session.events.length > 0 ? (
+                  <EventExplorer
+                    key={`events-${start}-${end}`}
+                    readings={filtered}
+                    events={filteredEvents}
+                    settings={settings}
+                    extent={extent}
+                    typical={typical}
+                    selectionRequest={eventSelection}
+                  />
+                ) : (
+                  <div className="event-invitation no-print">
+                    <div>
+                      <h3>¿Qué pasó antes de esa curva?</h3>
+                      <p>
+                        Añade tus comidas, entrenamientos o cualquier otro
+                        evento para explorar su respuesta.
+                      </p>
+                    </div>
+                    <a href="./eventos-plantilla.csv" download>
+                      Descargar plantilla CSV ↓
+                    </a>
+                    <button onClick={() => eventInput.current?.click()}>
+                      + Cargar eventos
+                    </button>
+                  </div>
+                )}
                 <details className="methodology">
                   <summary>Cómo se calcula este informe</summary>
                   <div>

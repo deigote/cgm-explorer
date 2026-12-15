@@ -735,7 +735,19 @@ input[type="number"] {
 }
 .event-legend {
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+.event-swatch {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 1.4px solid #263247;
+  border-radius: 50%;
+  vertical-align: -2px;
+}
+#event-detail {
+  scroll-margin-top: 24px;
 }
 .event-invitation {
   display: flex;
@@ -2053,5 +2065,40 @@ footer a {
     display: block;
     font-size: 8px;
     color: #627568;
+  }
+}
+
+.page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.page-size input {
+  width: 65px;
+  padding: 6px 8px;
+  border: 1px solid #c6d5ca;
+  border-radius: 6px;
+  background: white;
+}
+.pagination {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.day-heading > span {
+  text-align: right;
+  line-height: 1.6;
+}
+@media (max-width: 700px) {
+  .daily-nav {
+    flex-wrap: wrap;
+  }
+  .day-heading {
+    flex-wrap: wrap;
+  }
+  .day-heading > span {
+    text-align: left;
   }
 }

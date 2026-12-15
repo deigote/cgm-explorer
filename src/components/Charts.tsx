@@ -1,4 +1,10 @@
 import { useEffect, useRef } from "react";
+import {
+  eventColor,
+  eventIcon,
+  eventKind,
+  eventTooltip,
+} from "../lib/eventPresentation";
 import ReactECharts from "echarts-for-react/lib/core";
 import * as echarts from "echarts/core";
 import {
@@ -19,13 +25,7 @@ import {
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 import { renderChartForPrint } from "../lib/printChart";
-import {
-  INTENSITY_COLORS,
-  COLORS,
-  type CgmEvent,
-  type Reading,
-  type Settings,
-} from "../types";
+import { COLORS, type CgmEvent, type Reading, type Settings } from "../types";
 import {
   dateLabel,
   dateBoundary,
@@ -222,47 +222,34 @@ export function gappedData(
   });
   return data;
 }
-const shape = (category: string) =>
-  /comida|meal|food/i.test(category)
-    ? "circle"
-    : /actividad|ejercicio|exercise|activity/i.test(category)
-      ? "triangle"
-      : /misc/i.test(category)
-        ? "diamond"
-        : "rect";
 export function eventSeries(
   events: CgmEvent[],
   s: Settings,
   extent: [number, number],
   x: (e: CgmEvent) => number,
 ): Option[] {
-  return ["circle", "triangle", "diamond", "rect"].map((symbol) => ({
-    name: "Eventos",
-    type: "scatter",
-    symbol,
-    symbolSize: 8,
-    z: 8,
-    itemStyle: { color: "#314c41", borderColor: "#fff", borderWidth: 1 },
-    data: events
-      .filter((e) => shape(e.category) === symbol)
-      .map((e) => ({
+  return [
+    {
+      name: "Eventos",
+      type: "scatter",
+      symbolSize: 19,
+      z: 8,
+      emphasis: { scale: 1.25 },
+      data: events.map((e) => ({
         value: [
           x(e),
           convert(extent[1] - (extent[1] - extent[0]) * 0.06, s.unit),
         ],
         event: e,
-        itemStyle: {
-          color: e.intensity ? INTENSITY_COLORS[e.intensity] : "#314c41",
-        },
+        symbol: `image://${eventIcon(e)}`,
+        itemStyle: { opacity: 1 },
       })),
-    tooltip: {
-      trigger: "item",
-      formatter: (p: any) => {
-        const e = p.data.event as CgmEvent;
-        return `<strong>${esc(e.category)} · ${esc(e.label)}</strong><br/>${esc(stampLabel(e.timestamp))}<br/>${esc(e.comment)}${e.intensity ? `<br/>Intensidad: ${e.intensity}` : ""}${e.durationMin !== undefined ? `<br/>Duración: ${number(e.durationMin)} min` : ""}`;
+      tooltip: {
+        trigger: "item",
+        formatter: (p: any) => eventTooltip(p.data.event),
       },
     },
-  }));
+  ];
 }
 export function Timeline({
   readings,
@@ -272,6 +259,7 @@ export function Timeline({
   extent,
   typical,
   day,
+  onEventSelect,
 }: {
   readings: Reading[];
   scans?: Reading[];
@@ -280,6 +268,7 @@ export function Timeline({
   extent: [number, number];
   typical: number;
   day?: string;
+  onEventSelect?: (event: CgmEvent) => void;
 }) {
   const isDay = !!day,
     x = (r: Reading) => (isDay ? minuteOfDay(r.timestamp) : r.timestamp);
@@ -310,7 +299,12 @@ export function Timeline({
           color: "#526f60",
           fontSize: 10,
         },
-        lineStyle: { color: "#b7c7be", type: "dotted" },
+        lineStyle: {
+          color: eventColor(e),
+          opacity: 0.6,
+          width: 1.5,
+          type: "dotted",
+        },
       }));
   };
   const series: Option[] = [
@@ -336,7 +330,7 @@ export function Timeline({
           const nearby = events
             .filter((e) => Math.abs(e.timestamp - t) <= 10 * MINUTE)
             .slice(0, 3);
-          return `${esc(stampLabel(t))}<br/><strong>${number(p.value[1], 1)} ${settings.unit}</strong>${nearby.map((e) => `<br/>${esc(e.category)} · ${esc(e.label)}<br/>${esc(e.comment)}`).join("")}`;
+          return `${esc(stampLabel(t))}<br/><strong>${number(p.value[1], 1)} ${settings.unit}</strong>${nearby.map((e) => `<br/>${eventTooltip(e)}`).join("")}`;
         },
       },
     },
@@ -359,9 +353,20 @@ export function Timeline({
       },
     });
   const durations = events
-    .filter((e) => e.durationMin && e.durationMin > 0)
+    .filter(
+      (e) =>
+        e.durationMin &&
+        e.durationMin > 0 &&
+        !["sleep", "wake"].includes(eventKind(e)),
+    )
     .map((e) => [
-      { xAxis: isDay ? minuteOfDay(e.timestamp) : e.timestamp },
+      {
+        xAxis: isDay ? minuteOfDay(e.timestamp) : e.timestamp,
+        itemStyle: {
+          color: eventColor(e),
+          opacity: 0.12,
+        },
+      },
       {
         xAxis: isDay
           ? Math.min(1440, minuteOfDay(e.timestamp) + e.durationMin!)
@@ -371,7 +376,6 @@ export function Timeline({
   if (durations.length)
     series[0].markArea = {
       silent: true,
-      itemStyle: { color: "rgba(63,97,78,0.045)" },
       data: durations,
     };
   const option = {
@@ -421,8 +425,11 @@ export function Timeline({
   return (
     <Chart
       option={option}
-      onEvents={
-        !isDay
+      onEvents={{
+        click: (params) => {
+          if (params.data?.event) onEventSelect?.(params.data.event);
+        },
+        ...(!isDay
           ? {
               datazoom: (event, instance) => {
                 const zoom = event.batch?.[0] ?? event;
@@ -443,8 +450,8 @@ export function Timeline({
                 });
               },
             }
-          : undefined
-      }
+          : {}),
+      }}
       height={isDay ? 155 : 330}
       label={
         isDay

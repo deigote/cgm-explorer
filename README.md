@@ -33,7 +33,7 @@ El ejemplo en `tests/fixtures/example.csv` se ha recreado con los valores enumer
 
 ## Eventos
 
-Carga un CSV opcional con `timestamp`, `category` y `comment`. `label`, `duration_min` e `intensity` son opcionales; cualquier categoría es válida. Una etiqueta identifica eventos repetidos. Sin etiqueta, se usa el comentario si tiene hasta 80 caracteres.
+Carga un CSV opcional con `timestamp`, `category` y `comment`. `label`, `duration_min`, `intensity`, `kcal_est` y `carbs_g_est` son opcionales; cualquier categoría es válida. Una etiqueta identifica eventos repetidos. Sin etiqueta, se usa el comentario si tiene hasta 80 caracteres.
 
 ```csv
 timestamp,category,label,comment,duration_min
@@ -42,7 +42,11 @@ timestamp,category,label,comment,duration_min
 11-11-2026 20:15,Misc,Sauna,Sauna 40 minutos,40
 ```
 
-`intensity` acepta `suave`, `media` o `alta`: verde, amarillo y rojo en los marcadores de eventos. Si está vacío, se conserva el color neutro. Los valores desconocidos generan un aviso y se importan sin intensidad. Se indica únicamente en el CSV y se guarda con la última importación. Es una valoración personal, no una estimación calculada de carga glucémica o calórica.
+`intensity` acepta `suave`, `media` o `alta`: verde, amarillo y rojo en los marcadores de eventos. Si está vacío, se conserva el color neutro. Los valores desconocidos generan un aviso y se importan sin intensidad. Se indica únicamente en el CSV y se guarda con la última importación. La app respeta el criterio usado al preparar el CSV; no calcula la intensidad desde la glucosa. Dormir usa una luna morado oscuro y despertar un sol azul suave, independientes de la intensidad.
+
+`kcal_est` y `carbs_g_est` admiten números no negativos. Un campo vacío significa desconocido, no cero. Los tooltips muestran título, hora y nutrientes; los comentarios completos quedan en el detalle. Pulsar un icono selecciona ese evento y lleva directamente a su detalle (`#event-detail`). Los totales diarios suman solo las ingestas registradas y se marcan como parciales si faltan valores.
+
+La paginación de días y eventos ofrece 5/10/15 y permite escribir un número entre 1 y 100 (Intro o salir del campo para aplicar).
 
 Hay una [plantilla descargable](public/eventos-plantilla.csv) en la aplicación. Filtra por categoría, etiqueta, fecha o texto y selecciona un evento; activa «Comparar repeticiones» para superponer los eventos con la misma categoría y etiqueta dentro del filtro. Las métricas de comidas usan ventanas fijas aunque cambies la ventana visual.
 
@@ -67,7 +71,7 @@ GitHub Pages usa un origen compartido con otros proyectos de la misma cuenta. El
 
 ## Impresión
 
-«Imprimir informe» abre la impresión del navegador; elige «Guardar como PDF». Se ocultan controles y navegación y se conservan los SVG. Los resúmenes y la tabla diaria incluyen todo el rango. **Las curvas diarias incluyen la página visible (7 días), el mapa la página visible (14 días) y el análisis de eventos la selección actual.** Selecciona otro periodo/página si quieres imprimir esas curvas. Se evita montar cientos de gráficos simultáneamente.
+«Imprimir informe» abre la impresión del navegador; elige «Guardar como PDF». Se ocultan controles y navegación y se conservan los SVG. Los resúmenes y la tabla diaria incluyen todo el rango. **Las curvas diarias incluyen la página visible (5 días por defecto, tamaño ajustable), el mapa la página visible (14 días) y el análisis de eventos la selección actual.** Selecciona otro periodo/página si quieres imprimir esas curvas. Se evita montar cientos de gráficos simultáneamente.
 
 ## GitHub Pages
 

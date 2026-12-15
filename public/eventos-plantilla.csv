@@ -1,4 +1,6 @@
-timestamp,category,label,comment,duration_min,intensity
-11-11-2026 08:30,Comida,Porridge,"40 g avena, leche y proteína",15,
-11-11-2026 18:00,Actividad Física,Fuerza,Entrenamiento de fuerza,65,
-11-11-2026 20:15,Misc,Sauna,Sauna 40 minutos,40,
+timestamp,category,label,comment,duration_min,intensity,kcal_est,carbs_g_est
+11-11-2026 08:30,Comida,Porridge,"40 g avena, leche y proteína; cantidades nutricionales orientativas",15,media,350,40
+11-11-2026 18:00,Actividad Física,Fuerza,Entrenamiento de fuerza,65,alta,,
+11-11-2026 20:15,Misc,Sauna,Sauna 40 minutos,40,,,
+11-11-2026 23:00,Sueño,Dormir,Hora aproximada de acostarse,,,,
+12-11-2026 07:00,Sueño,Despertar,Buen descanso,,,,

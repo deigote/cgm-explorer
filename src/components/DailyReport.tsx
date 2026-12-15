@@ -4,6 +4,8 @@ import { dailyMetrics } from "../lib/metrics";
 import { dateBoundary, dateKey, dateLabel } from "../lib/time";
 import { glucoseLabel, number } from "../lib/presentation";
 import { Timeline } from "./Charts";
+import { PageSize } from "./PageSize";
+import { dailyNutrition } from "../lib/eventPresentation";
 import { Section } from "./Section";
 type SortKey =
   | "day"
@@ -24,6 +26,7 @@ export function DailyReport({
   start,
   end,
   typical,
+  onEventSelect,
 }: {
   readings: Reading[];
   events: CgmEvent[];
@@ -32,6 +35,7 @@ export function DailyReport({
   start: number;
   end: number;
   typical: number;
+  onEventSelect?: (event: CgmEvent) => void;
 }) {
   const days = useMemo(
     () => dailyMetrics(readings, settings, start, end, typical),
@@ -39,7 +43,8 @@ export function DailyReport({
   );
   const [sort, setSort] = useState<SortKey>("day"),
     [descending, setDescending] = useState(false),
-    [page, setPage] = useState(0);
+    [page, setPage] = useState(0),
+    [pageSize, setPageSize] = useState(5);
   const sorted = useMemo(
     () =>
       [...days].sort((a, b) => {
@@ -54,10 +59,13 @@ export function DailyReport({
       }),
     [days, sort, descending],
   );
-  const safePage = Math.min(page, Math.max(0, Math.ceil(days.length / 7) - 1));
-  const shown = days.slice(safePage * 7, safePage * 7 + 7);
+  const safePage = Math.min(
+    page,
+    Math.max(0, Math.ceil(days.length / pageSize) - 1),
+  );
+  const shown = days.slice(safePage * pageSize, safePage * pageSize + pageSize);
   const selectDay = (day: string) => {
-    setPage(Math.floor(days.findIndex((d) => d.day === day) / 7));
+    setPage(Math.floor(days.findIndex((d) => d.day === day) / pageSize));
     setTimeout(
       () =>
         document
@@ -81,7 +89,7 @@ export function DailyReport({
   return (
     <Section
       id="days"
-      index="07"
+      index="06"
       title="Días"
       note="Una misma escala para comparar cada día. Pulsa una fecha de la tabla para ir a su curva."
     >
@@ -154,25 +162,38 @@ export function DailyReport({
           </span>
         </p>
         <div className="pagination no-print">
+          <PageSize
+            id="days-page-size"
+            label="Días por página"
+            value={pageSize}
+            onChange={(n) => {
+              setPage(Math.floor((safePage * pageSize) / n));
+              setPageSize(n);
+            }}
+          />
           <button
-            aria-label="Semana anterior"
+            aria-label="Página anterior de días"
             disabled={safePage === 0}
             onClick={() => setPage(safePage - 1)}
           >
             ←
           </button>
           <span>
-            {safePage + 1} / {Math.ceil(days.length / 7)}
+            {safePage + 1} / {Math.ceil(days.length / pageSize)}
           </span>
           <button
-            aria-label="Semana siguiente"
-            disabled={(safePage + 1) * 7 >= days.length}
+            aria-label="Página siguiente de días"
+            disabled={(safePage + 1) * pageSize >= days.length}
             onClick={() => setPage(safePage + 1)}
           >
             →
           </button>
         </div>
       </div>
+      <p className="chart-note">
+        Kcal e HdC estimados de las ingestas registradas; no necesariamente
+        representan el día completo.
+      </p>
       {shown.map((d) => (
         <div className="daily-chart" id={`day-${d.day}`} key={d.day}>
           <div className="day-heading">
@@ -188,6 +209,10 @@ export function DailyReport({
               {d.count
                 ? `Media ${glucoseLabel(d.mean, settings.unit)} · TIR ${number(d.tir)} % · ${d.count} lecturas`
                 : "Sin lecturas"}
+              {dailyNutrition(
+                events.filter((e) => dateKey(e.timestamp) === d.day),
+              ) &&
+                ` · ${dailyNutrition(events.filter((e) => dateKey(e.timestamp) === d.day))}`}
             </span>
           </div>
           <Timeline
@@ -197,10 +222,11 @@ export function DailyReport({
             extent={extent}
             typical={typical}
             day={d.day}
+            onEventSelect={onEventSelect}
           />
         </div>
       ))}
-      {days.length > 7 && (
+      {days.length > pageSize && (
         <p className="chart-note">
           La impresión incluye esta página de curvas diarias. El resumen y la
           tabla abarcan todo el rango seleccionado.

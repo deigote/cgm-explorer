@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CgmEvent, Reading, Settings } from "../types";
 import { analyzeEvent, repeatedMedian } from "../lib/eventAnalysis";
 import { windowReadings } from "../lib/metrics";
@@ -10,6 +10,8 @@ import {
   number,
 } from "../lib/presentation";
 import { Chart, chartBase, gappedData, lineTooltip } from "./Charts";
+import { PageSize } from "./PageSize";
+import { nutritionSummary } from "../lib/eventPresentation";
 import { Section } from "./Section";
 export function EventExplorer({
   readings,
@@ -17,12 +19,14 @@ export function EventExplorer({
   settings,
   extent,
   typical,
+  selectionRequest,
 }: {
   readings: Reading[];
   events: CgmEvent[];
   settings: Settings;
   extent: [number, number];
   typical: number;
+  selectionRequest?: { id: string; revision: number };
 }) {
   const [category, setCategory] = useState(""),
     [label, setLabel] = useState(""),
@@ -31,7 +35,20 @@ export function EventExplorer({
     [selectedId, setSelectedId] = useState(""),
     [compare, setCompare] = useState(false),
     [window, setWindow] = useState("-60,180"),
-    [page, setPage] = useState(0);
+    [page, setPage] = useState(0),
+    [pageSize, setPageSize] = useState(10);
+  useEffect(() => {
+    if (!selectionRequest) return;
+    const index = events.findIndex((e) => e.id === selectionRequest.id);
+    if (index < 0) return;
+    setCategory("");
+    setLabel("");
+    setDate("");
+    setQuery("");
+    setCompare(false);
+    setSelectedId(selectionRequest.id);
+    setPage(Math.floor(index / pageSize));
+  }, [selectionRequest]);
   const categories = useMemo(
     () => [...new Set(events.map((e) => e.category))].sort(),
     [events],
@@ -61,6 +78,17 @@ export function EventExplorer({
     [events, category, label, date, query],
   );
   const selected = filtered.find((e) => e.id === selectedId) || filtered[0];
+  useEffect(() => {
+    if (!selectionRequest || selected?.id !== selectionRequest.id) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById("event-detail")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+      history.replaceState(null, "", "#event-detail");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectionRequest, selected?.id]);
   const repeats = selected
     ? filtered.filter(
         (e) => e.label === selected.label && e.category === selected.category,
@@ -177,7 +205,7 @@ export function EventExplorer({
   ]);
   const safePage = Math.min(
     page,
-    Math.max(0, Math.ceil(filtered.length / 8) - 1),
+    Math.max(0, Math.ceil(filtered.length / pageSize) - 1),
   );
   const food = selected && /comida|meal|food/i.test(selected.category);
   const metric = (value: number | null, kind: "glucose" | "time" | "auc") =>
@@ -193,14 +221,13 @@ export function EventExplorer({
   return (
     <Section
       id="events"
-      index="06"
+      index="08"
       title="Eventos"
       note="Explora una respuesta o superpón las repeticiones de una misma etiqueta."
     >
       <p className="chart-note no-print">
-        Intensidad indicada por ti: suave, media o alta. En comidas representa
-        tu valoración de la carga de la comida; no se calcula a partir de la
-        glucosa ni de las calorías.
+        Los colores representan la intensidad indicada en el CSV. Las kcal y los
+        hidratos son estimaciones de las ingestas registradas.
       </p>
       <div className="filters no-print">
         <label>
@@ -284,37 +311,39 @@ export function EventExplorer({
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(safePage * 8, safePage * 8 + 8).map((e) => (
-              <tr
-                key={e.id}
-                className={selected?.id === e.id ? "selected" : ""}
-              >
-                <td>{dateLabel(e.timestamp)}</td>
-                <td>{timeLabel(e.timestamp)}</td>
-                <td>
-                  <span className="category-chip">{e.category}</span>
-                </td>
-                <td>
-                  <button
-                    className="event-select"
-                    aria-pressed={selected?.id === e.id}
-                    onClick={() => setSelectedId(e.id)}
-                  >
-                    {e.label}
-                  </button>
-                </td>
-                <td>{e.intensity || "Sin indicar"}</td>
-                <td>
-                  {e.comment}
-                  {e.durationMin !== undefined && (
-                    <span className="duration">
-                      {" "}
-                      · {number(e.durationMin)} min
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {filtered
+              .slice(safePage * pageSize, safePage * pageSize + pageSize)
+              .map((e) => (
+                <tr
+                  key={e.id}
+                  className={selected?.id === e.id ? "selected" : ""}
+                >
+                  <td>{dateLabel(e.timestamp)}</td>
+                  <td>{timeLabel(e.timestamp)}</td>
+                  <td>
+                    <span className="category-chip">{e.category}</span>
+                  </td>
+                  <td>
+                    <button
+                      className="event-select"
+                      aria-pressed={selected?.id === e.id}
+                      onClick={() => setSelectedId(e.id)}
+                    >
+                      {e.label}
+                    </button>
+                  </td>
+                  <td>{e.intensity || "Sin indicar"}</td>
+                  <td>
+                    {e.comment}
+                    {e.durationMin !== undefined && (
+                      <span className="duration">
+                        {" "}
+                        · {number(e.durationMin)} min
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
           </tbody>
         </table>
       </div>
@@ -326,8 +355,18 @@ export function EventExplorer({
         <>
           <div className="table-footer no-print">
             <span>{filtered.length} eventos</span>
-            <div>
+            <div className="pagination">
+              <PageSize
+                id="events-page-size"
+                label="Eventos por página"
+                value={pageSize}
+                onChange={(n) => {
+                  setPage(Math.floor((safePage * pageSize) / n));
+                  setPageSize(n);
+                }}
+              />
               <button
+                aria-label="Página anterior de eventos"
                 disabled={safePage === 0}
                 onClick={() => setPage(safePage - 1)}
               >
@@ -335,17 +374,18 @@ export function EventExplorer({
               </button>
               <span>
                 {" "}
-                {safePage + 1} / {Math.ceil(filtered.length / 8)}{" "}
+                {safePage + 1} / {Math.ceil(filtered.length / pageSize)}{" "}
               </span>
               <button
-                disabled={(safePage + 1) * 8 >= filtered.length}
+                aria-label="Página siguiente de eventos"
+                disabled={(safePage + 1) * pageSize >= filtered.length}
                 onClick={() => setPage(safePage + 1)}
               >
                 →
               </button>
             </div>
           </div>
-          <div className="event-detail">
+          <div className="event-detail" id="event-detail">
             <div className="event-detail-heading">
               <div>
                 <span className="eyebrow">{selected!.category}</span>
@@ -353,7 +393,7 @@ export function EventExplorer({
                 <p>
                   {compare
                     ? `${repeats.length} repeticiones en el filtro actual`
-                    : stampLabel(selected!.timestamp)}
+                    : `${stampLabel(selected!.timestamp)}${nutritionSummary(selected!) ? ` · ${nutritionSummary(selected!)}` : ""}`}
                 </p>
                 <p className="event-comment">{selected!.comment}</p>
               </div>

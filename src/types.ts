@@ -9,10 +9,11 @@ export interface Reading {
   sensorId: string;
 }
 export type EventIntensity = "suave" | "media" | "alta";
+export const EVENT_NEUTRAL_COLOR = "#7653ed";
 export const INTENSITY_COLORS = {
-  suave: "#34875a",
-  media: "#d6ad24",
-  alta: "#cf4a43",
+  suave: "#00c853",
+  media: "#ffd600",
+  alta: "#ff1744",
 };
 export interface CgmEvent {
   id: string;
@@ -22,6 +23,8 @@ export interface CgmEvent {
   comment: string;
   durationMin?: number;
   intensity?: EventIntensity;
+  kcal?: number;
+  carbsG?: number;
 }
 export interface ImportResult {
   readings: Reading[];

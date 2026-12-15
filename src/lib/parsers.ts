@@ -205,6 +205,17 @@ export function parseEvents(
       label =
         val(row, idx("label")) ||
         (comment.length <= 80 ? comment : "Sin etiqueta");
+    const nutrition = (column: string) => {
+      const rawValue = val(row, idx(column));
+      if (!rawValue) return undefined;
+      const value = numeric(rawValue);
+      if (Number.isFinite(value)) return value;
+      const warning = `Valores no válidos en ${column}: se muestran como no disponibles.`;
+      if (!warnings.includes(warning)) warnings.push(warning);
+      return undefined;
+    };
+    const kcal = nutrition("kcal_est"),
+      carbsG = nutrition("carbs_g_est");
     const key = JSON.stringify([
       timestamp,
       category,
@@ -212,6 +223,8 @@ export function parseEvents(
       comment,
       durationMin,
       intensity,
+      kcal,
+      carbsG,
     ]);
     if (seen.has(key)) {
       duplicates++;
@@ -226,6 +239,8 @@ export function parseEvents(
       comment,
       durationMin,
       intensity,
+      kcal,
+      carbsG,
     });
   }
   if (!events.length)
